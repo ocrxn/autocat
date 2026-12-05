@@ -2,7 +2,8 @@
 // Adds a small toggleable overlay to UNH WebCat registration pages. It can autofill
 //   term -> RAC code -> Continue -> CRNs (with backups) -> Add to Summary,
 // and a "Check classes" dialog shows what each CRN is (name, instructor, times, seats).
-// It NEVER clicks Submit; the final registration click is always yours.
+// It only clicks Submit if you tick the "Click Submit" option (off by default);
+// otherwise the final registration click is always yours.
 (() => {
   'use strict';
   if (window.top !== window.self) return;
@@ -24,6 +25,7 @@
     autoContinue: true,     // click Continue after the RAC is filled
     autoAddToSummary: true, // click Add to Summary after the CRNs are filled
     useBackup: true,        // use the backup CRN when the main one is full
+    autoSubmit: false,      // ALSO click Submit after Add to Summary (registers right away). Off by default.
   };
   let cfg = { ...DEFAULTS };
 
@@ -333,6 +335,8 @@
     .crninfo { display: block; margin: 0 0 8px; color: #9db2e0; font-size: 11.5px; }
     .check { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; cursor: pointer; color: #cdd9f5; }
     .check input { margin-top: 2px; }
+    .check em { color: #ffb347; font-style: normal; }
+    .check.off { opacity: .5; cursor: default; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     button.primary { background: #2f6fe0; color: #fff; border: 0; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.primary:hover { background: #4283f0; }
@@ -434,13 +438,14 @@
         <label class="check"><input type="checkbox" id="useBackup"><span>Use the backup CRN if the main one is full</span></label>
         <label class="check"><input type="checkbox" id="autoContinue"><span>Click Continue after the RAC is filled</span></label>
         <label class="check"><input type="checkbox" id="autoAdd"><span>Click Add to Summary after the CRNs are filled</span></label>
+        <label class="check"><input type="checkbox" id="autoSubmit"><span>Click Submit too <em>(registers you right away)</em></span></label>
         <div class="buttons">
           <button class="accent" id="checkBtn" type="button">Check classes</button>
           <button class="primary" id="run" type="button">Run now</button>
           <button class="ghost" id="clear" type="button">Clear</button>
           <span class="saved" id="saved">Saved &#10003;</span>
         </div>
-        <p class="foot">Submit is never clicked. You always confirm the registration yourself.</p>
+        <p class="foot">Submit is only clicked if you tick the Submit option above. Otherwise you confirm the registration yourself.</p>
       </section>
     </div>
     <div class="backdrop" id="modal" hidden>
@@ -460,7 +465,7 @@
     chip: $('chip'), pill: $('pill'), dot: $('dot'), panel: $('panel'), close: $('close'),
     enabled: $('enabled'), term: $('term'), rac: $('rac'), showRac: $('showRac'),
     rows: $('rows'), addRow: $('addRow'), crnInfo: $('crnInfo'),
-    useBackup: $('useBackup'), autoContinue: $('autoContinue'), autoAdd: $('autoAdd'),
+    useBackup: $('useBackup'), autoContinue: $('autoContinue'), autoAdd: $('autoAdd'), autoSubmit: $('autoSubmit'),
     checkBtn: $('checkBtn'), run: $('run'), clear: $('clear'), saved: $('saved'), status: $('status'),
     modal: $('modal'), mSub: $('mSub'), mBody: $('mBody'), mRefresh: $('mRefresh'), mClose: $('mClose'),
   };
@@ -559,6 +564,9 @@
     el.useBackup.checked = !!cfg.useBackup;
     el.autoContinue.checked = !!cfg.autoContinue;
     el.autoAdd.checked = !!cfg.autoAddToSummary;
+    el.autoSubmit.checked = !!cfg.autoSubmit && !!cfg.autoAddToSummary;
+    el.autoSubmit.disabled = !cfg.autoAddToSummary; // nothing to submit unless the CRNs are added to the Summary
+    el.autoSubmit.parentElement.classList.toggle('off', !cfg.autoAddToSummary);
     setIfIdle(el.term, cfg.term);
     setIfIdle(el.rac, cfg.rac);
     if (!el.rows.contains(root.activeElement) && JSON.stringify(readRowsFromDom()) !== JSON.stringify(cfg.classes)) renderRows();
@@ -668,7 +676,18 @@
   });
   el.useBackup.addEventListener('change', () => saveCfg({ useBackup: el.useBackup.checked }));
   el.autoContinue.addEventListener('change', () => saveCfg({ autoContinue: el.autoContinue.checked }));
-  el.autoAdd.addEventListener('change', () => saveCfg({ autoAddToSummary: el.autoAdd.checked }));
+  el.autoAdd.addEventListener('change', () => {
+    // Without Add to Summary there is nothing to submit, so turn Submit off with it.
+    saveCfg(el.autoAdd.checked ? { autoAddToSummary: true } : { autoAddToSummary: false, autoSubmit: false });
+  });
+  el.autoSubmit.addEventListener('change', () => {
+    if (el.autoSubmit.checked && !window.confirm(
+      'Turning this on makes autofill click WebCat\u2019s Submit button for you, which registers the classes right away.\n\nTurn it on?')) {
+      el.autoSubmit.checked = false;
+      return;
+    }
+    saveCfg({ autoSubmit: el.autoSubmit.checked });
+  });
   el.showRac.addEventListener('click', () => {
     const show = el.rac.type === 'password';
     el.rac.type = show ? 'text' : 'password';
@@ -1011,6 +1030,22 @@
     return { crns, swaps, bothFull, unknown };
   }
 
+  // After Add to Summary, wait until WebCat's Summary panel actually lists every CRN we added,
+  // then click Submit once. Returns 'submitted', 'summary' (never loaded) or 'button' (unavailable).
+  async function submitWhenSummaryReady(crns) {
+    const loaded = await waitForElement(() => {
+      const body = document.getElementById('summaryBody');
+      const text = body ? body.textContent : '';
+      return crns.every((c) => text.includes(c)) ? true : null;
+    }, { timeout: 15000, interval: 300 });
+    if (!loaded) return 'summary';
+    await sleep(600); // let Banner finish enabling the Submit button
+    const btn = document.getElementById('saveButton');
+    if (!btn || btn.disabled) return 'button';
+    btn.click();
+    return 'submitted';
+  }
+
   async function handleCrnPage(rows) {
     if (crnsDone) return;
     if (!rows.length) { setStatus('No valid CRNs saved yet. Add them in the panel.', 'warn'); return; }
@@ -1062,8 +1097,8 @@
     }
     crnsDone = true;
 
-    // 4. Add to Summary only loads the CRNs into the Summary panel. It does NOT register
-    //    anything. Submit (#saveButton) is deliberately never touched by this extension.
+    // 4. Add to Summary only loads the CRNs into the Summary panel; it does NOT register
+    //    anything. Submit (#saveButton) is clicked ONLY when the person ticked "Click Submit".
     await sleep(300);
     if (!crnsAllFilled(crns)) fillCrnInputs(crns);
     const add = document.getElementById('addCRNbutton');
@@ -1076,6 +1111,19 @@
       add.click();
       ss.set(ADDED_KEY, sig);
       ss.del(FORCE_KEY); // a manual "Run now" is finished
+      if (cfg.autoSubmit) {
+        setStatus(['Added ' + plural(crns.length) + ' to the Summary. Waiting for it to load, then submitting...'].concat(extra).join(' '), 'info');
+        const outcome = await submitWhenSummaryReady(crns);
+        const base = 'Added ' + plural(crns.length) + ' to the Summary';
+        if (outcome === 'submitted') {
+          setStatus([base + ' and clicked Submit.'].concat(extra, ['Check WebCat\u2019s messages and your schedule for the result.']).join(' '), tone);
+        } else if (outcome === 'summary') {
+          setStatus(base + ', but the Summary didn\u2019t list them in time, so I did NOT submit. Review it and click Submit yourself.', 'warn');
+        } else {
+          setStatus(base + ', but the Submit button isn\u2019t available (WebCat may be showing an error). Check the Summary.', 'warn');
+        }
+        return;
+      }
       setStatus(['Added ' + plural(crns.length) + ' to the Summary.'].concat(extra, ['Review them, then click Submit to register.']).join(' '), tone);
     } else {
       setStatus(['Filled ' + plural(crns.length) + '.'].concat(extra, ['Click Add to Summary, then Submit.']).join(' '), tone);

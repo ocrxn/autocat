@@ -7,8 +7,9 @@ top-right of WebCat that you can show or hide. From it you can:
 - see **what each CRN is** (class name, instructor, times, seats) and spot **time conflicts**
 - let it **autofill** the whole flow and add the classes to your Summary
 
-**It never clicks Submit.** After the CRNs are added, you review the Summary and
-click Submit yourself.
+**By default it never clicks Submit.** After the CRNs are added, you review the Summary
+and click Submit yourself. There is an optional **Click Submit too** checkbox if you
+want it to do that as well (see below).
 
 ## Install (no build step)
 
@@ -41,7 +42,8 @@ click Submit yourself.
       unless it is full and the backup isn't
    4. open the **Enter CRNs** tab, add boxes as needed, and fill the chosen CRNs
    5. click **Add to Summary**
-5. Review the Summary panel, then click **Submit** (bottom right) yourself.
+5. Review the Summary panel, then click **Submit** (bottom right) yourself. (Or tick
+   **Click Submit too** and the extension does it for you; see below.)
 
 Click the **Quick Register** button again, press **×**, or press **Alt+Shift+R** to hide
 the panel. When it's hidden, short status messages still pop up next to the button.
@@ -82,9 +84,24 @@ The status line after Add to Summary says exactly which backups were used. Only
 | Autofill on WebCat | Master switch. Off = the extension does nothing on its own. |
 | Use the backup CRN… | Turn off to always use the main CRN. |
 | Click Continue… / Click Add to Summary… | Untick either if you'd rather click that button yourself. |
+| Click Submit too | **Off by default.** When on, autofill also clicks WebCat's Submit button, which registers you right away. |
 | Check classes | Opens the class check dialog. |
 | Run now | Runs the autofill once, even if Autofill is off. |
 | Clear | Deletes the saved term, RAC code, and CRNs. |
+
+### Click Submit too (optional)
+
+Off by default. When you tick it, WebCat Quick Register asks you to confirm, because
+Submit actually registers you. With it on, after **Add to Summary** the extension waits
+until WebCat's Summary panel lists every CRN it added, then clicks **Submit** once.
+
+- If the Summary doesn't show the CRNs in time, or the Submit button isn't available,
+  it does **not** submit and tells you in the status line.
+- It needs **Click Add to Summary** to be on (unticking that turns Submit off too).
+- Review your term, RAC, CRNs, and backups before turning it on. Submitting can't be
+  undone from here; you would have to drop the classes in WebCat.
+- It does not read WebCat's result for you. Check WebCat's messages and your schedule
+  afterward.
 
 ## Good to know
 

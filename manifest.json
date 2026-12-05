@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WebCat Quick Register",
   "version": "1.1.0",
-  "description": "A small overlay on UNH WebCat that autofills your term, RAC code and CRNs (with backup CRNs), shows what each class is, and adds them to your Summary. You always click Submit yourself.",
+  "description": "A small overlay on UNH WebCat that autofills your term, RAC code and CRNs (with backup CRNs), shows what each class is, and adds them to your Summary. Submit is only clicked if you turn that option on.",
   "permissions": ["storage"],
   "host_permissions": ["https://courses.unh.edu/*"],
   "background": {
