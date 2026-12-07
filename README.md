@@ -129,3 +129,9 @@ manifest.json   MV3 manifest (Firefox 127+ and Chrome)
 content.js      The overlay, the class check dialog, and the autofill logic
 background.js   Looks up class info on courses.unh.edu for the overlay
 ```
+
+## Send from UNH Schedule Studio (optional)
+
+`bridge.js` runs only on `http://localhost` and `http://127.0.0.1` pages (any port), which is where the scheduler runs. In the scheduler, press **Send to WebCat** on any schedule (or in its "CRNs and calendar" dialog). The term, CRNs and an automatic backup CRN per class land in this extension's settings. Then open WebCat → Register for Classes and the overlay is already filled in. Your RAC code and toggles are never changed, and nothing is submitted.
+
+If you host the scheduler somewhere other than your own computer, add that URL to the second `matches` entry in `manifest.json` and reload the extension. Firefox may also ask you to allow the extension on that site under about:addons → Permissions.
